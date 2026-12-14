@@ -28,7 +28,7 @@ function stubHost(options = {}) {
   const provider = {
     name: options.providerName ?? 'spawn',
     capabilities: { agentOptions: true, outputSchema: true, depthLimit: true, toolFilter: true, persona: true },
-    prepareContinuable: () => Promise.resolve({}),
+    continuable: true,
   }
   const errors = []
   const handlers = new Map()
@@ -61,7 +61,7 @@ function stubHost(options = {}) {
         }
       },
       get: (name) => registered.find((definition) => definition.name === name),
-      schemas: () => options.schemas ?? [],
+      getAll: () => options.schemas ?? [],
     },
     subagents: {
       getProvider: (name) => (options.noProvider === true || name !== provider.name ? undefined : provider),
@@ -236,7 +236,7 @@ describe('plugin wiring', () => {
     const host = stubHost()
     apply(host.ctx, new Config({}))
     const before = host.registered.length
-    host.emit('subagent/provider-added', { name: 'fork', capabilities: {}, prepareContinuable: () => {} })
+    host.emit('subagent/provider-added', { name: 'fork', capabilities: {}, continuable: true })
     host.emit('subagent/provider-removed', 'fork')
     assert.equal(host.registered.length, before)
   })

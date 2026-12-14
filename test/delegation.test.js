@@ -59,7 +59,7 @@ function fakeHost(options = {}) {
     capabilities: { agentOptions: true, outputSchema: true, depthLimit: true, ...options.capabilities },
     ...(options.inheritsParentContext === true ? { inheritsParentContext: true } : {}),
     ...(options.agentRouteDefaults !== undefined ? { agentRouteDefaults: options.agentRouteDefaults } : {}),
-    ...(options.prepareContinuable === false ? {} : { prepareContinuable: () => Promise.resolve({}) }),
+    ...(options.continuable === false ? {} : { continuable: true }),
   }
   const ctx = {
     logger: {
@@ -94,11 +94,12 @@ function fakeHost(options = {}) {
       if (name === 'jobs') return options.jobs
       if (name === 'sessionProjections') return options.sessionProjections
       if (name === 'sessions') return options.sessions
+      if (name === 'subagentModelSelection') return options.subagentModelSelection
       if (name === 'agents') return agents
       return undefined
     },
     tools: {
-      schemas: () => (options.schemas === false
+      getAll: () => (options.schemas === false
         ? (() => { throw new Error('registry down') })()
         : (options.visible ?? VISIBLE).filter((name) => name !== 'run_code' || options.exposeRunCode === true).map((name) => ({ name }))),
     },
@@ -135,7 +136,7 @@ function fakeHost(options = {}) {
           providerName: spec.provider,
           spec,
           request: {
-            ...spec.request,
+            ...spec,
             label: spec.label,
             ...(sections[0] !== undefined ? { persona: sections[0].text } : {}),
             ...(restrictions[0] !== undefined ? { toolFilter: restrictions[0] } : {}),
@@ -143,6 +144,7 @@ function fakeHost(options = {}) {
         })
         return {
           childId,
+          name: childId,
           result: Promise.resolve({ stopReason: 'completed', output: [{ type: 'text', text: options.output ?? 'ok' }] }),
           dispose: async () => {},
         }
@@ -354,8 +356,8 @@ describe('subagent_role: what reaches the child', () => {
 
 describe('subagent_role: route and capability gates', () => {
   test('an unauthorized role route is dropped and the child inherits', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: [{ provider: 'other', model: 'x' }] }) }
-    const host = fakeHost({ settings })
+    const subagentModelSelection = { allowedRoutes: () => [{ provider: 'other', model: 'x' }] }
+    const host = fakeHost({ subagentModelSelection })
     await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
     assert.equal(host.calls.start[0].request.agentOptions, undefined)
     assert.match(host.calls.warnings.join('\n'), /not in the authorized model list/)
@@ -378,8 +380,8 @@ describe('subagent_role: route and capability gates', () => {
   })
 
   test('respectModelSelection=false ignores the authorized list', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: [{ provider: 'other', model: 'x' }] }) }
-    const host = fakeHost({ settings })
+    const subagentModelSelection = { allowedRoutes: () => [{ provider: 'other', model: 'x' }] }
+    const host = fakeHost({ subagentModelSelection })
     await tool(host, { respectModelSelection: false }).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
     assert.deepEqual(host.calls.start[0].request.agentOptions, { provider: 'deepseek-official', model: 'deepseek-v4-flash', reasoningEffort: 'low' })
   })
@@ -520,11 +522,12 @@ describe('subagent_role: run modes', () => {
     let started
     host.ctx.subagents.startActivation = async (spec) => {
       started = spec.childId
-      return { childId: spec.childId, result: new Promise(() => {}), dispose: async () => {} }
+      return { childId: spec.childId, name: 'agent-1', result: new Promise(() => {}), dispose: async () => {} }
     }
     const value = await tool(host, { backgroundMode: 'continuable' }).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
-    assert.deepEqual(value, { kind: 'continuable', subagentId: started })
+    assert.deepEqual(value, { kind: 'continuable', name: 'agent-1' })
     assert.equal(host.calls.start.length, 0)
+    assert.equal(typeof started, 'string')
   })
 
   test('continuable mode with run_in_background=false waits instead', async () => {
@@ -633,9 +636,9 @@ describe('subagent_role: provider route defaults', () => {
   })
 
   test('defaults never resurrect a route the authorized list rejected', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: [{ provider: 'deepseek-official', model: 'deepseek-v4-flash' }] }) }
+    const subagentModelSelection = { allowedRoutes: () => [{ provider: 'deepseek-official', model: 'deepseek-v4-flash' }] }
     const rejected = { ...ROLE, provider: 'local', model: 'Qwen3.6-35B-A3B' }
-    const host = fakeHost({ settings, roles: [rejected], agentRouteDefaults: defaults })
+    const host = fakeHost({ subagentModelSelection, roles: [rejected], agentRouteDefaults: defaults })
     await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
     assert.equal(host.calls.start[0].request.agentOptions, undefined)
     assert.match(host.calls.warnings.join('\n'), /not in the authorized model list/)
@@ -648,44 +651,42 @@ describe('subagent_role: provider route defaults', () => {
   })
 })
 
-describe('subagent_role: durable model-selection policy', () => {
-  const routes = [{ provider: 'captured', model: 'captured-model' }]
-
-  test('a captured per-Session policy wins over the live setting', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: [{ provider: 'live', model: 'live-model' }] }) }
-    const projections = { stateOf: () => routes }
-    const host = fakeHost({ settings, sessionProjections: projections })
+describe('subagent_role: live model-selection setting', () => {
+  test('the live authorized list constrains the role route', async () => {
+    const subagentModelSelection = { allowedRoutes: () => [{ provider: 'other', model: 'x' }] }
+    const host = fakeHost({ subagentModelSelection })
     await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
-    // The role route is not in the captured list, so it is dropped.
     assert.equal(host.calls.start[0].request.agentOptions, undefined)
     assert.match(host.calls.warnings.join('\n'), /not in the authorized model list/)
   })
 
-  test('the live setting seeds a Session that captured nothing', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: routes }) }
-    const projections = { stateOf: () => null }
-    const host = fakeHost({ settings, sessionProjections: projections })
+  test('a disabled selection (undefined routes) admits the role route', async () => {
+    const subagentModelSelection = { allowedRoutes: () => undefined }
+    const host = fakeHost({ subagentModelSelection })
     await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
-    assert.equal(host.calls.start[0].request.agentOptions, undefined)
+    assert.deepEqual(host.calls.start[0].request.agentOptions, {
+      provider: 'deepseek-official',
+      model: 'deepseek-v4-flash',
+      reasoningEffort: 'low',
+    })
   })
 
-  test('a child Session inherits its parent Session policy', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: [] }) }
-    const child = { header: { cwd: '/p', origin: 'subagent', parentSession: 'parent-1' } }
-    const parent = { id: 'parent-1' }
-    const projections = { stateOf: (session) => (session === parent ? routes : null) }
-    const host = fakeHost({ settings, sessionProjections: projections, sessions: { get: (id) => (id === 'parent-1' ? parent : undefined) } })
-    await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec({ agent: { session: child } }))
+  test('the setting is read on every delegation', async () => {
+    let routes = [{ provider: 'other', model: 'x' }]
+    const subagentModelSelection = { allowedRoutes: () => routes }
+    const host = fakeHost({ subagentModelSelection })
+    await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
     assert.equal(host.calls.start[0].request.agentOptions, undefined)
-    assert.match(host.calls.warnings.join('\n'), /not in the authorized model list/)
+    routes = undefined
+    await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
+    assert.equal(host.calls.start[1].request.agentOptions.provider, 'deepseek-official')
   })
 
-  test('an unreadable projection service is not a constraint', async () => {
-    const settings = { get: () => ({ enabled: true, allowedModels: routes }) }
-    const projections = { stateOf: () => { throw new Error('projection registry closed') } }
-    const host = fakeHost({ settings, sessionProjections: projections })
+  test('an unreadable setting service is not a constraint', async () => {
+    const subagentModelSelection = { allowedRoutes: () => { throw new Error('settings registry closed') } }
+    const host = fakeHost({ subagentModelSelection })
     await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
-    assert.match(host.calls.warnings.join('\n'), /not in the authorized model list/)
+    assert.equal(host.calls.start[0].request.agentOptions.provider, 'deepseek-official')
   })
 })
 
@@ -832,7 +833,7 @@ describe('subagent_role: tool-call budget enforcement', () => {
     const value = await tool(host, { backgroundMode: 'continuable' })
       .execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, execution)
     assert.equal(value.kind, 'continuable')
-    const childId = value.subagentId
+    const childId = value.name
     emitCalls(host, childId, 3)
     assert.equal(host.calls.interrupts.length, 1)
     assert.equal(host.calls.interrupts[0].targetSessionId, childId)
@@ -997,7 +998,7 @@ describe('subagent_role: tool-call budget enforcement', () => {
     // only the first wake of a `session`-scoped child was ever stopped.
     const host = budgeted({ maxToolCalls: 1, maxToolCallsScope: 'session', onToolCallBudget: 'interrupt' })
     const value = await tool(host, { backgroundMode: 'continuable' }).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
-    const childId = value.subagentId
+    const childId = value.name
     emitCalls(host, childId, 2, 1)
     assert.equal(host.calls.interrupts.length, 1)
     emit(host, childId, { type: 'turn/start', data: { turn: 2 } })
@@ -1009,7 +1010,7 @@ describe('subagent_role: tool-call budget enforcement', () => {
     const host = budgeted({ maxToolCalls: 2, onToolCallBudget: 'interrupt' })
     const value = await tool(host, { backgroundMode: 'continuable' }).execute({ role: 'web-verifier', prompt: 'x', description: 'd' }, exec())
     assert.equal(host.budgetMonitor.size, 1)
-    emitDisposed(host, value.subagentId)
+    emitDisposed(host, value.name)
     assert.equal(host.budgetMonitor.size, 0)
   })
 

@@ -19,18 +19,24 @@ import { createToolCallBudgetMonitor } from '../lib/budget.js'
 
 let cordis
 let sessionPackage
+let sessionStorePackage
+let sessionDataPackage
 try {
   cordis = await import('@deepseek-ai/cordis')
   sessionPackage = await import('@deepseek-ai/dsh-session')
+  sessionStorePackage = await import('@deepseek-ai/dsh-session-store')
+  sessionDataPackage = await import('@deepseek-ai/dsh-session-data')
 } catch {
   cordis = undefined
   sessionPackage = undefined
+  sessionStorePackage = undefined
+  sessionDataPackage = undefined
 }
 
 /** A real Context with a real SessionStore, plus a public-API spy on `ctx.on`. */
 function realHost() {
   const ctx = new cordis.Context()
-  new sessionPackage.SessionStore(ctx)
+  new sessionStorePackage.SessionStore(ctx)
   const subscriptions = []
   const originalOn = ctx.on.bind(ctx)
   ctx.on = (name, listener, options) => {
@@ -40,10 +46,24 @@ function realHost() {
   return { ctx, subscriptions }
 }
 
+/** Create and publish one real Session through the 0.3 data layer. */
+function createSession(ctx, id, meta = {}) {
+  const header = sessionPackage.buildSessionHeader(id, { cwd: process.cwd(), ...meta })
+  const log = sessionPackage.checkSessionLog(id, header, undefined, undefined, 'snapshot')
+  const data = new sessionDataPackage.ArraySessionData(log, {
+    getState: () => undefined,
+    getStates: () => new Map(),
+  })
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.sessions.enter(session)
+  ctx.sessions.announce(session)
+  return session
+}
+
 const POLICY = { limit: 2, scope: 'delegation', mode: 'interrupt', grace: 1, source: 'role', warnings: [] }
 
 describe('budget monitor: the real session/event seam', {
-  skip: cordis === undefined || sessionPackage === undefined
+  skip: cordis === undefined || sessionPackage === undefined || sessionStorePackage === undefined || sessionDataPackage === undefined
     ? 'the real @deepseek-ai/cordis / dsh-session packages are not installed'
     : false,
 }, () => {
@@ -60,7 +80,7 @@ describe('budget monitor: the real session/event seam', {
     ])
 
     const childId = sessionPackage.SessionId('seam-child')
-    const child = ctx.sessions.create(childId, { meta: { cwd: process.cwd(), origin: 'subagent' } })
+    const child = createSession(ctx, childId, { origin: 'subagent' })
     let enforced = 0
     monitor.arm({
       childSessionId: childId,
@@ -78,7 +98,7 @@ describe('budget monitor: the real session/event seam', {
     assert.match(warnings.join('\n'), /role=explore tool-call budget exceeded: used=3 limit=2 scope=delegation mode=interrupt/)
 
     // A Session this row never started is not governed by it.
-    const other = ctx.sessions.create(sessionPackage.SessionId('seam-other'), { meta: { cwd: process.cwd() } })
+    const other = createSession(ctx, sessionPackage.SessionId('seam-other'))
     other.append('tool/call', { turn: 1, step: 1, callId: 'x', name: 'read', arguments: {} })
     assert.equal(enforced, 1, 'an unrelated session must not be counted')
 
@@ -89,7 +109,7 @@ describe('budget monitor: the real session/event seam', {
     const { ctx } = realHost()
     const monitor = createToolCallBudgetMonitor({ ctx, log: () => {} })
     const childId = sessionPackage.SessionId('seam-child-turns')
-    const child = ctx.sessions.create(childId, { meta: { cwd: process.cwd(), origin: 'subagent' } })
+    const child = createSession(ctx, childId, { origin: 'subagent' })
     let enforced = 0
     monitor.arm({
       childSessionId: childId,

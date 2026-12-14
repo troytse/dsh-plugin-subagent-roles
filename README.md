@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 Restart the profile afterwards (`dsh web`). The package ships a bundle patch, so it inserts its single row without any composition edit. Requires Node.js 20 or newer, together with a DSH deployment that provides `@deepseek-ai/dsh-tools` and `@deepseek-ai/dsh-subagent`.
 
-**Version line**: 0.5.x supports **DSH 0.2.1-rc.1+** only; stay on 0.4.3 for 0.2.0 and earlier. 0.2.1 removed `subagents.start` / `startContinuable`, the request's `persona` / `toolFilter`, and the client settings service; 0.5.0 rewrote delegation and composition against the new API while keeping the role-file format and per-role model binding unchanged.
+**Version line**: 0.6.x supports **DSH 0.3.0-rc.2+** only; stay on 0.5.0 for DSH 0.2.1, and 0.4.3 for 0.2.0 and earlier. 0.3.0 moved `SubagentActivationSpec` task fields to the top level, replaced `provider.prepareContinuable` with `provider.continuable`, replaced `tools.schemas()` with `tools.getAll()`, and moved model-selection reads to `ctx.subagentModelSelection.allowedRoutes()`. The role-file format and per-role model binding are unchanged.
 
 ## Quick start
 
@@ -205,7 +205,7 @@ The script decodes a session log read-only and prints the system-prompt size, th
 
 ## Settings
 
-**There is no Settings card on DSH 0.2.1**: 0.2.1 removed the client `settingsScope` service, plugin-registered settings namespaces, and the `settings.plugin.item` slot. The six trim/budget knobs are the plugin's **row config**; write them under this row's `config` in the profile's `cordis.patch.yml` and restart the profile (the row re-activates).
+**There is no Settings card on DSH 0.2.1 and later**: those releases removed the client `settingsScope` service, plugin-registered settings namespaces, and the `settings.plugin.item` slot. The six trim/budget knobs are the plugin's **row config**; write them under this row's `config` in the profile's `cordis.patch.yml` and restart the profile (the row re-activates).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ The script decodes a session log read-only and prints the system-prompt size, th
 
 A role file's own `maxToolCalls` still wins; the row config supplies the omission default and the hard cap.
 
-The missing GUI card is a deliberate trade-off: a 0.2.1 config page requires the plugin to implement a `plugins.row.config` component bound to `configForms`. This release prioritizes host-side correctness; the browser half still loads, explains the situation once, and registers no slot, so a missing service can never leave the row `pending`.
+The missing GUI card is a deliberate trade-off: a config page requires the plugin to implement a `plugins.row.config` component bound to `configForms`. This release prioritizes host-side correctness; the browser half still loads, explains the situation once, and registers no slot, so a missing service can never leave the row `pending`.
 
 ## How it works
 
@@ -259,7 +259,7 @@ node --test --experimental-test-coverage      # per-file coverage
 
 The runtime lives in `lib/`: `roles.js` (discovery and parsing), `catalog.js` (catalog text), `policy.js` (tool policies), `route.js` (LLM route), `budget.js` (tool-call budget resolution and counting), `tool.js` (delegation and diagnostic tools), `config.js` (row options), `settings.js` (the settings namespace), and `index.js` (plugin wiring).
 
-CI runs `npm run lint` and `npm test` on Node.js 20, 22, and 24.
+CI runs `npm run lint` and `npm test` on Node.js 24 (the runtime DSH 0.3 requires).
 
 ### Releasing
 

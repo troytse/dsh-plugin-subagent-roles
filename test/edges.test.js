@@ -48,7 +48,7 @@ function toolFor(startBehaviour, options = {}) {
       if (name === 'agents') return { get: () => child }
       return undefined
     },
-    tools: { schemas: () => [{ name: 'read' }, { name: 'grep' }] },
+    tools: { getAll: () => [{ name: 'read' }, { name: 'grep' }] },
     on: (name, listener) => {
       const entry = { name, listener }
       calls.subscriptions.push(entry)
@@ -71,7 +71,7 @@ function toolFor(startBehaviour, options = {}) {
       },
     },
   }
-  const provider = { name: 'spawn', capabilities: { agentOptions: true, depthLimit: true } }
+  const provider = { name: 'spawn', capabilities: { agentOptions: true, depthLimit: true }, continuable: true }
   const loader = { loadSync: () => ({ roles: [ROLE], diagnostics: [] }), projectRootFor: () => '/p' }
   return { definition: createRoleTool({ ctx, config: new Config(options.config ?? {}), provider, loader }), calls }
 }
@@ -82,7 +82,7 @@ const args = { role: 'web-verifier', prompt: 'x', description: 'd' }
 describe('result rendering', () => {
   test('renders every result kind', () => {
     assert.equal(renderDelegationResult({ kind: 'background', jobId: 'j1' }, 'subagent_role'), 'started background subagent_role task j1')
-    assert.equal(renderDelegationResult({ kind: 'continuable', subagentId: 's1' }, 'subagent_role'), 'started subagent s1')
+    assert.equal(renderDelegationResult({ kind: 'continuable', name: 's1' }, 'subagent_role'), 'started subagent s1')
     assert.equal(renderDelegationResult({ kind: 'foreground', runId: 'r', output: [{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }] }, 'subagent_role'), 'ab')
   })
 
@@ -155,11 +155,11 @@ describe('background job callback', () => {
 })
 
 describe('continuable capability', () => {
-  test('a provider without prepareContinuable refuses continuable mode', async () => {
+  test('a provider without continuable refuses continuable mode', async () => {
     const ctx = {
       logger: { info() {}, warn() {}, error() {} },
       get: () => undefined,
-      tools: { schemas: () => [{ name: 'read' }] },
+      tools: { getAll: () => [{ name: 'read' }] },
       subagents: { start: async () => { throw new Error('unused') }, startContinuable: async () => ({ childId: 'c' }) },
     }
     const provider = { name: 'spawn', capabilities: { persona: true, toolFilter: true } }
@@ -170,19 +170,20 @@ describe('continuable capability', () => {
 })
 
 describe('model selection seam', () => {
-  const ctxWith = (settings) => ({ get: (name) => (name === 'settings' ? settings : undefined) })
+  const ctxWith = (selection) => ({ get: (name) => (name === 'subagentModelSelection' ? selection : undefined) })
 
-  test('a missing seam, a throwing getter, and a non-object section all mean "no constraint"', () => {
+  test('a missing service, a throwing getter, and a non-object service all mean "no constraint"', () => {
     assert.deepEqual(readModelSelection({ get: () => undefined }), { sectionPresent: false, allowedRoutes: undefined })
-    assert.deepEqual(readModelSelection(ctxWith({ get: () => { throw new Error('unknown namespace') } })), { sectionPresent: false, allowedRoutes: undefined })
-    assert.deepEqual(readModelSelection(ctxWith({ get: () => 'nope' })), { sectionPresent: false, allowedRoutes: undefined })
+    assert.deepEqual(readModelSelection({ get: () => { throw new Error('unknown namespace') } }), { sectionPresent: false, allowedRoutes: undefined })
+    assert.deepEqual(readModelSelection(ctxWith('nope')), { sectionPresent: false, allowedRoutes: undefined })
   })
 
-  test('the list only constrains when enabled with usable entries', () => {
+  test('the service route list is normalized and only constrains when usable', () => {
     const entries = [{ provider: 'p', model: 'm' }, { provider: 'p' }, null]
-    assert.equal(readModelSelection(ctxWith({ get: () => ({ enabled: false, allowedModels: entries }) })).allowedRoutes, undefined)
-    assert.equal(readModelSelection(ctxWith({ get: () => ({ enabled: true, allowedModels: entries }) })).allowedRoutes.length, 1)
-    assert.equal(readModelSelection(ctxWith({ get: () => ({ enabled: true }) })).allowedRoutes, undefined)
+    assert.equal(readModelSelection(ctxWith({ allowedRoutes: () => undefined })).allowedRoutes, undefined)
+    assert.equal(readModelSelection(ctxWith({ allowedRoutes: () => entries })).allowedRoutes.length, 1)
+    assert.equal(readModelSelection(ctxWith({ allowedRoutes: () => [] })).allowedRoutes, undefined)
+    assert.equal(readModelSelection(ctxWith({ allowedRoutes: () => { throw new Error('bad settings') } })).allowedRoutes, undefined)
   })
 })
 
@@ -192,7 +193,7 @@ describe('diagnostic tool: gaps', () => {
     const ctx = {
       logger: { info() {}, warn() {}, error() {} },
       get: () => undefined,
-      tools: { schemas: () => [{ name: 'read' }] },
+      tools: { getAll: () => [{ name: 'read' }] },
       subagents: {},
     }
     const loader = { loadSync: () => ({ roles: [bare], diagnostics: [] }), projectRootFor: () => '/p' }
@@ -204,7 +205,7 @@ describe('diagnostic tool: gaps', () => {
   })
 
   test('the loader project root is reported when there is no cwd', async () => {
-    const ctx = { logger: { info() {}, warn() {}, error() {} }, get: () => undefined, tools: { schemas: () => [] }, subagents: {} }
+    const ctx = { logger: { info() {}, warn() {}, error() {} }, get: () => undefined, tools: { getAll: () => [] }, subagents: {} }
     const loader = { loadSync: () => ({ roles: [], diagnostics: [] }), projectRootFor: () => undefined }
     const definition = createRoleListTool({ ctx, config: new Config({}), loader })
     const text = await definition.execute({}, { agent: undefined, signal: new AbortController().signal })

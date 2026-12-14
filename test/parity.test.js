@@ -56,7 +56,7 @@ function providerStub(inheritsParentContext, result) {
     name: 'spawn',
     capabilities: { agentOptions: true, outputSchema: true, depthLimit: true, toolFilter: true, persona: true },
     inheritsParentContext,
-    prepareContinuable: () => Promise.resolve({}),
+    continuable: true,
     start: async () => childRun(result),
   }
 }
@@ -92,7 +92,7 @@ function roleDefinition(options = {}) {
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
     get: () => undefined,
-    tools: { schemas: () => [{ name: 'read' }] },
+    tools: { getAll: () => [{ name: 'read' }] },
     subagents: {
       startActivation: async (spec) => {
         const run = await provider.start()
@@ -122,8 +122,8 @@ async function rejectionMessage(promise) {
 describe('parity with the official delegation tool', {
   skip: official === undefined
     ? 'the official @deepseek-ai/dsh-tool-subagent is not installed'
-    : officialVersion?.startsWith('0.2.1') === true
-      ? 'DSH 0.2.1 changed the official tool to fire-and-return activation ids; this plugin deliberately keeps the wait-and-return contract, so byte parity no longer applies'
+    : officialVersion?.startsWith('0.2.1') === true || officialVersion?.startsWith('0.3') === true
+      ? 'DSH 0.2.1+ changed the official tool to fire-and-return activation names; this plugin deliberately keeps the wait-and-return contract, so byte parity no longer applies'
       : false,
 }, () => {
   test('the output schema is the official one plus the pinned budget-stop variant', () => {
@@ -163,7 +163,7 @@ describe('parity with the official delegation tool', {
   })
 
   test('continuable output renders identically', () => {
-    const value = { kind: 'continuable', subagentId: 's1' }
+    const value = { kind: 'continuable', name: 's1' }
     assert.deepEqual(
       roleDefinition().output.render(OFFICIAL_ARGS, value),
       officialDefinition().output.render(OFFICIAL_ARGS, value),

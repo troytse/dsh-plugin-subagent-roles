@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 装好后重启该 profile（`dsh web`）。包内自带 bundle patch，会自行插入它的那一行组合，无需手改 composition。要求 Node.js 20 以上，以及提供 `@deepseek-ai/dsh-tools` 与 `@deepseek-ai/dsh-subagent` 的 DSH 部署。
 
-**版本线**：0.5.x 只支持 **DSH 0.2.1-rc.1+**；0.2.0 及更早请继续用 0.4.3。0.2.1 移除了 `subagents.start` / `startContinuable`、请求里的 `persona` / `toolFilter` 以及客户端设置服务，0.5.0 已按新 API 重写委派与 composition，角色文件格式与模型绑定不变。
+**版本线**：0.6.x 只支持 **DSH 0.3.0-rc.2+**；DSH 0.2.1 请继续用 0.5.0，0.2.0 及更早用 0.4.3。0.3.0 把 `SubagentActivationSpec` 的任务字段移到顶层，以 `provider.continuable` 取代 `provider.prepareContinuable`，以 `tools.getAll()` 取代 `tools.schemas()`，并把模型授权列表改为读取 `ctx.subagentModelSelection.allowedRoutes()`。角色文件格式与每角色模型绑定不变。
 
 ## 快速开始
 
@@ -205,7 +205,7 @@ node scripts/inspect-session-budget.mjs <会话目录> --all --grep "你是代�
 
 ## 设置界面
 
-**DSH 0.2.1 上本插件没有 Settings 卡片**：0.2.1 移除了客户端 `settingsScope` 服务、插件可注册的设置命名空间与 `settings.plugin.item` slot。裁剪与预算的六个旋钮就是本插件的**行 config**；在 profile 的 `cordis.patch.yml` 里写在本行 `config` 下，改动后重启该 profile（行会重新激活）。
+**DSH 0.2.1 及以后本插件没有 Settings 卡片**：这些版本移除了客户端 `settingsScope` 服务、插件可注册的设置命名空间与 `settings.plugin.item` slot。裁剪与预算的六个旋钮就是本插件的**行 config**；在 profile 的 `cordis.patch.yml` 里写在本行 `config` 下，改动后重启该 profile（行会重新激活）。
 
 | 键 | 默认 | 含义 |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ node scripts/inspect-session-budget.mjs <会话目录> --all --grep "你是代�
 
 角色文件自己声明的 `maxToolCalls` 仍然优先；行 config 只提供「角色文件省略时的默认值」与硬上限。
 
-没有 GUI 卡片是刻意的取舍：0.2.1 的插件配置页要求插件自己实现 `plugins.row.config` 组件并绑定 `configForms`。本版优先保证宿主半边的行为正确；浏览器半边仍会加载，只打印一次说明后不注册任何 slot，绝不会因为缺少服务让整行停在 `pending`。
+没有 GUI 卡片是刻意的取舍：要配置页就得由插件自己实现 `plugins.row.config` 组件并绑定 `configForms`。本版优先保证宿主半边的行为正确；浏览器半边仍会加载，只打印一次说明后不注册任何 slot，绝不会因为缺少服务让整行停在 `pending`。
 
 ## 工作原理
 
@@ -259,7 +259,7 @@ node --test --experimental-test-coverage      # 逐文件覆盖率
 
 运行时在 `lib/`：`roles.js`（发现与解析）、`catalog.js`（目录文本）、`policy.js`（工具策略）、`route.js`（模型路由）、`budget.js`（工具调用预算的解析与计数）、`tool.js`（委派与诊断工具）、`config.js`（行配置）、`settings.js`（设置命名空间）、`index.js`（插件装配）。
 
-CI 在 Node.js 20、22、24 上运行 `npm run lint` 与 `npm test`。
+CI 在 Node.js 24（DSH 0.3 要求的运行时）上运行 `npm run lint` 与 `npm test`。
 
 ### 发版
 

@@ -278,7 +278,7 @@ function stubHost(options = {}) {
     tools: {
       register: () => () => {},
       get: () => undefined,
-      schemas: (scope) => (scope === undefined ? options.globalSchemas ?? [] : options.scopeSchemas ?? []),
+      getAll: (scope) => (scope === undefined ? options.globalSchemas ?? [] : options.scopeSchemas ?? []),
     },
     subagents: { getProvider: () => undefined },
   }
@@ -412,7 +412,7 @@ describe('trim registration', () => {
 
   test('a registry that throws costs the tool rules, never the assembly', async () => {
     const host = stubHost({ scopeSchemas: [], globalSchemas: [] })
-    host.ctx.tools.schemas = () => {
+    host.ctx.tools.getAll = () => {
       throw new Error('registry is closed')
     }
     apply(host.ctx, new Config({}))

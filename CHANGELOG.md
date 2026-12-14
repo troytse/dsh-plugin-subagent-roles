@@ -4,6 +4,31 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.6.0] - 2026-12-15
+
+这一版把插件移植到 **DSH 0.3.0-rc.2**。角色文件格式、项目/全局优先级、每角色模型绑定、预算与目录均不变。
+
+### 破坏性变更
+
+- 只支持 DSH **0.3.0-rc.2+**（`engines.dsh` 与 peer 依赖改为 `^0.3.0-rc.2`）；DSH 0.2.1 请继续用 0.5.0。
+
+### 委派与工具
+
+- `SubagentActivationSpec`：`prompt` / `parent` / `agentOptions` / `maxDepth` 直接平铺在激活 spec 上，不再嵌套 `request`。
+- 本地子代理能力检测从 `provider.prepareContinuable` 改为 `provider.continuable === true`。
+- `ctx.tools.schemas()` 已移除，工具可见目录、诊断工具与子提示裁剪改用 `ctx.tools.getAll()`。
+- continuable 结果改用 `activation.name` 并输出 `name`，与 0.3 的 subagent 命名规则一致；后台任务的 `jobs.start` 的 `owner` 改为 `agent.id`。
+- 委派失败的诊断文本保留原始结果，并 best-effort 写入 `os.tmpdir()/subagent-role-error-<pid>.json`（仅当前用户可读）；写入失败不影响工具结果。
+
+### 模型授权
+
+- 不再读取已删除的 `subagentModelSelectionPolicy` 投影；改为每次委派读取 `ctx.get('subagentModelSelection')?.allowedRoutes()`。
+
+### 验证
+
+- DSH `0.3.0-rc.2` 依赖线下 `node --test` **331/331**。
+- `npm run lint` 通过；与官方委派工具的 byte-parity 套件因 0.2.1+ 官方契约变化保持跳过。
+
 ## [0.5.0] - 2026-10-18
 
 这一版把插件移植到 **DSH 0.2.1**。0.2.1 移除了 `subagents.start` / `startContinuable`、start 请求里的 `persona` / `toolFilter`、`SubagentRun.localAgent`、`dsh-subagent` 的 `settleRun` 导出，以及客户端设置服务与插件设置命名空间。**角色文件格式、项目/全局优先级、每角色模型绑定、预算与目录均不变。**
