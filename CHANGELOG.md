@@ -4,6 +4,22 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.7.0] - 2026-12-31
+
+这一版增加对 **DSH 0.4.0-rc.2** 的兼容，同时保留 DSH 0.3 线支持。角色文件格式、项目/全局优先级、每角色模型绑定、预算与目录均不变。
+
+### 兼容性
+
+- DSH 0.4 移除了 `@deepseek-ai/dsh-subagent` 的 `parentAgentOptionsForDelegation`。父级路由改为从 `agent.model.current()` 读取，`agent.options` 中的其余选项（包括 `maxTokens`）继续保留；缺少 `model.current()` 的最小化/测试 agent 回退到 `agent.options`。
+- `engines.dsh` 与 `@deepseek-ai/dsh-llm` / `dsh-subagent` / `dsh-tools` 的 peer 范围改为 `^0.3.0-rc.2 || ^0.4.0-rc.2`。
+- 测试依赖升级到 `0.4.0-rc.2`。
+
+### 验证
+
+- DSH `0.4.0-rc.2` 依赖线下 `node --test` **331/331**。
+- DSH `0.3.0-rc.3` 依赖线下 `node --test` **331/331**。
+- `npm run lint` 通过；与官方委派工具的 byte-parity 套件因 0.2.1+ 官方契约变化保持跳过。
+
 ## [0.6.0] - 2026-12-15
 
 这一版把插件移植到 **DSH 0.3.0-rc.2**。角色文件格式、项目/全局优先级、每角色模型绑定、预算与目录均不变。

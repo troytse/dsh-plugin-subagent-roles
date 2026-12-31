@@ -43,10 +43,11 @@ const ROLE = {
 }
 const PARENT_ROUTE = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }
 
-/** An agent shaped the way `parentAgentOptionsForDelegation` reads one. */
+/** An agent shaped like the current Agent API for parent route inheritance. */
 function parentAgent() {
   return {
     options: { ...PARENT_ROUTE },
+    model: { current: () => ({ ...PARENT_ROUTE }) },
     session: { header: { cwd: '/p' }, requestHeader: () => ({ config: { ...PARENT_ROUTE } }) },
   }
 }
@@ -122,7 +123,7 @@ async function rejectionMessage(promise) {
 describe('parity with the official delegation tool', {
   skip: official === undefined
     ? 'the official @deepseek-ai/dsh-tool-subagent is not installed'
-    : officialVersion?.startsWith('0.2.1') === true || officialVersion?.startsWith('0.3') === true
+    : officialVersion?.startsWith('0.2.1') === true || officialVersion?.startsWith('0.3') === true || officialVersion?.startsWith('0.4') === true
       ? 'DSH 0.2.1+ changed the official tool to fire-and-return activation names; this plugin deliberately keeps the wait-and-return contract, so byte parity no longer applies'
       : false,
 }, () => {

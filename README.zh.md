@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 装好后重启该 profile（`dsh web`）。包内自带 bundle patch，会自行插入它的那一行组合，无需手改 composition。要求 Node.js 20 以上，以及提供 `@deepseek-ai/dsh-tools` 与 `@deepseek-ai/dsh-subagent` 的 DSH 部署。
 
-**版本线**：0.6.x 只支持 **DSH 0.3.0-rc.2+**；DSH 0.2.1 请继续用 0.5.0，0.2.0 及更早用 0.4.3。0.3.0 把 `SubagentActivationSpec` 的任务字段移到顶层，以 `provider.continuable` 取代 `provider.prepareContinuable`，以 `tools.getAll()` 取代 `tools.schemas()`，并把模型授权列表改为读取 `ctx.subagentModelSelection.allowedRoutes()`。角色文件格式与每角色模型绑定不变。
+**版本线**：0.7.x 支持 **DSH 0.3.0-rc.2+ 与 0.4.0-rc.2+**（0.3 / 0.4 两条线）；DSH 0.2.1 请继续用 0.5.0，0.2.0 及更早用 0.4.3。0.4.0 移除了 `parentAgentOptionsForDelegation`；0.7.0 改为从 `agent.model.current()` 读取父级当前路由，并从 `agent.options` 保留其余选项（包括 `maxTokens`）。角色文件格式与每角色模型绑定不变。
 
 ## 快速开始
 

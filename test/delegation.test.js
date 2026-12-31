@@ -214,6 +214,7 @@ const PARENT_ROUTE = { provider: 'deepseek-official', model: 'deepseek-v4-flash'
 function exec(overrides = {}) {
   const agent = {
     options: { ...PARENT_ROUTE },
+    model: { current: () => ({ ...PARENT_ROUTE }) },
     session: { header: { cwd: '/p' }, requestHeader: () => ({ config: { ...PARENT_ROUTE } }) },
     ...(overrides.agent ?? {}),
   }
