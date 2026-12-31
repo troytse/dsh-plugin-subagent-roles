@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 Restart the profile afterwards (`dsh web`). The package ships a bundle patch, so it inserts its single row without any composition edit. Requires Node.js 20 or newer, together with a DSH deployment that provides `@deepseek-ai/dsh-tools` and `@deepseek-ai/dsh-subagent`.
 
-**Version line**: 0.7.x supports **DSH 0.3.0-rc.2+ and 0.4.0-rc.2+** (the 0.3 and 0.4 lines); stay on 0.5.0 for DSH 0.2.1, and 0.4.3 for 0.2.0 and earlier. 0.4.0 removed `parentAgentOptionsForDelegation`; 0.7.0 reads the parent's current route from `agent.model.current()` and keeps the remaining options (including `maxTokens`) from `agent.options`. The role-file format and per-role model binding are unchanged.
+**Version line**: 0.7.x supports **DSH 0.3.0-rc.2+ and 0.4.0-rc.2+** (the 0.3 and 0.4 lines); stay on 0.5.1 for DSH 0.2.1–0.2.2 (0.5.x; published under the npm `backport` dist-tag; 0.5.1 fixes the background job owner and DSH 0.2.2's flat activation spec), and 0.4.3 for 0.2.0 and earlier. 0.4.0 removed `parentAgentOptionsForDelegation`; 0.7.0 reads the parent's current route from `agent.model.current()` and keeps the remaining options (including `maxTokens`) from `agent.options`. The role-file format and per-role model binding are unchanged.
 
 ## Quick start
 
