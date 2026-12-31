@@ -19,6 +19,7 @@
 - DSH `0.2.1-rc.2` 依赖线下 `node --test` **333/333**。
 - DSH `0.2.2-rc.5` 依赖线下 `node --test` **333/333**。
 - `npm run lint` 通过。
+- 该维护版本发布在 npm 的 `backport` dist-tag（`latest` 仍指向 0.7.x）；安装请显式使用 `dsh-plugin-subagent-roles@0.5.1` 或 `@backport`。
 
 ## [0.5.0] - 2026-10-18
 

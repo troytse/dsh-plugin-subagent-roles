@@ -51,5 +51,16 @@ jobs:
 
       # No NODE_AUTH_TOKEN is configured: npm exchanges the OIDC token below for a
       # short-lived publish credential and attaches a provenance attestation.
+      # A maintenance version lower than the current latest cannot publish under
+      # the implicit latest tag; keep latest on the newest line and use backport.
       - name: Publish
-        run: npm publish --provenance --access public
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          latest="$(npm view "$name" dist-tags.latest 2>/dev/null || true)"
+          tag=latest
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$version" "$latest" | sort -V | tail -1)" != "$version" ]; then
+            tag=backport
+          fi
+          echo "Publishing $name@$version under dist-tag $tag (latest=$latest)"
+          npm publish --provenance --access public --tag "$tag"
