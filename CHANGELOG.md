@@ -4,6 +4,22 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.5.1] - 2026-12-31
+
+维护版，修复两个 issue 报告的问题，角色文件格式、项目/全局优先级、模型绑定、预算与目录均不变。
+
+### 修复
+
+- 一次性后台委派向 `jobs.start` 传入 `agent.id`（调用者的 Session id）作为 `owner`，不再把 Agent 对象本身当作 Session id，修复 `session "[object Object]" has no live agent`（#1）。
+- `startActivation` 先发送 DSH 0.2.2+ 的平铺激活 spec（`prompt` / `parent` / `agentOptions` / `maxDepth` 直接在顶层）；DSH 0.2.1 若因旧嵌套 `request` 形状抛出缺失字段的 `TypeError`，自动用同一个 `childId` 与 `request` 重试嵌套形状（#2）。
+- 增加回归测试：后台 job 的 owner 为调用 session id、0.2.2 flat spec 路径、0.2.1 nested fallback 路径；parity 套件对 0.2.2 也保持跳过（官方工具契约早已改为 fire-and-return）。
+
+### 验证
+
+- DSH `0.2.1-rc.2` 依赖线下 `node --test` **333/333**。
+- DSH `0.2.2-rc.5` 依赖线下 `node --test` **333/333**。
+- `npm run lint` 通过。
+
 ## [0.5.0] - 2026-10-18
 
 这一版把插件移植到 **DSH 0.2.1**。0.2.1 移除了 `subagents.start` / `startContinuable`、start 请求里的 `persona` / `toolFilter`、`SubagentRun.localAgent`、`dsh-subagent` 的 `settleRun` 导出，以及客户端设置服务与插件设置命名空间。**角色文件格式、项目/全局优先级、每角色模型绑定、预算与目录均不变。**

@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 Restart the profile afterwards (`dsh web`). The package ships a bundle patch, so it inserts its single row without any composition edit. Requires Node.js 20 or newer, together with a DSH deployment that provides `@deepseek-ai/dsh-tools` and `@deepseek-ai/dsh-subagent`.
 
-**Version line**: 0.5.x supports **DSH 0.2.1-rc.1+** only; stay on 0.4.3 for 0.2.0 and earlier. 0.2.1 removed `subagents.start` / `startContinuable`, the request's `persona` / `toolFilter`, and the client settings service; 0.5.0 rewrote delegation and composition against the new API while keeping the role-file format and per-role model binding unchanged.
+**Version line**: 0.5.x supports **DSH 0.2.1-rc.1+ through 0.2.2**; stay on 0.4.3 for 0.2.0 and earlier. 0.2.1 removed `subagents.start` / `startContinuable`, the request's `persona` / `toolFilter`, and the client settings service; 0.5.0 rewrote delegation and composition against the new API. 0.5.1 keeps the role-file format and per-role model binding unchanged while accepting both the 0.2.1 nested and the 0.2.2 flat activation spec and fixing background job ownership.
 
 ## Quick start
 

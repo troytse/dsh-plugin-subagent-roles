@@ -122,8 +122,8 @@ async function rejectionMessage(promise) {
 describe('parity with the official delegation tool', {
   skip: official === undefined
     ? 'the official @deepseek-ai/dsh-tool-subagent is not installed'
-    : officialVersion?.startsWith('0.2.1') === true
-      ? 'DSH 0.2.1 changed the official tool to fire-and-return activation ids; this plugin deliberately keeps the wait-and-return contract, so byte parity no longer applies'
+    : officialVersion?.startsWith('0.2.1') === true || officialVersion?.startsWith('0.2.2') === true
+      ? 'DSH 0.2.1+ changed the official tool to fire-and-return activation ids; this plugin deliberately keeps the wait-and-return contract, so byte parity no longer applies'
       : false,
 }, () => {
   test('the output schema is the official one plus the pinned budget-stop variant', () => {

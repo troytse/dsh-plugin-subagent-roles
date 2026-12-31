@@ -36,7 +36,7 @@ dsh plugin --profile web add link:/path/to/dsh-plugin-subagent-roles
 
 装好后重启该 profile（`dsh web`）。包内自带 bundle patch，会自行插入它的那一行组合，无需手改 composition。要求 Node.js 20 以上，以及提供 `@deepseek-ai/dsh-tools` 与 `@deepseek-ai/dsh-subagent` 的 DSH 部署。
 
-**版本线**：0.5.x 只支持 **DSH 0.2.1-rc.1+**；0.2.0 及更早请继续用 0.4.3。0.2.1 移除了 `subagents.start` / `startContinuable`、请求里的 `persona` / `toolFilter` 以及客户端设置服务，0.5.0 已按新 API 重写委派与 composition，角色文件格式与模型绑定不变。
+**版本线**：0.5.x 支持 **DSH 0.2.1-rc.1+ 到 0.2.2**；0.2.0 及更早请继续用 0.4.3。0.2.1 移除了 `subagents.start` / `startContinuable`、请求里的 `persona` / `toolFilter` 以及客户端设置服务，0.5.0 已按新 API 重写委派与 composition。0.5.1 保持角色文件格式与模型绑定不变，同时接受 0.2.1 的嵌套激活 spec 与 0.2.2 的平铺激活 spec，并修复后台 job 的 owner。
 
 ## 快速开始
 

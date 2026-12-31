@@ -105,6 +105,14 @@ function fakeHost(options = {}) {
     subagents: {
       startActivation: async (spec) => {
         if (options.failFirstStart !== undefined && calls.start.length === 0) throw options.failFirstStart
+        const specShape = options.specShape ?? 'nested'
+        if (specShape === 'nested' && (spec.request === null || typeof spec.request !== 'object')) {
+          throw new TypeError("Cannot read properties of undefined (reading 'maxDepth')")
+        }
+        if (specShape === 'flat' && (spec.parent === undefined || spec.prompt === undefined)) {
+          throw new TypeError("Cannot read properties of undefined (reading 'id')")
+        }
+        const requestFields = specShape === 'nested' ? spec.request : spec
         const childId = spec.childId ?? 'child-1'
         const sections = []
         const restrictions = []
@@ -135,7 +143,7 @@ function fakeHost(options = {}) {
           providerName: spec.provider,
           spec,
           request: {
-            ...spec.request,
+            ...requestFields,
             label: spec.label,
             ...(sections[0] !== undefined ? { persona: sections[0].text } : {}),
             ...(restrictions[0] !== undefined ? { toolFilter: restrictions[0] } : {}),
@@ -211,6 +219,7 @@ const PARENT_ROUTE = { provider: 'deepseek-official', model: 'deepseek-v4-flash'
 
 function exec(overrides = {}) {
   const agent = {
+    id: 'parent-1',
     options: { ...PARENT_ROUTE },
     session: { header: { cwd: '/p' }, requestHeader: () => ({ config: { ...PARENT_ROUTE } }) },
     ...(overrides.agent ?? {}),
@@ -508,6 +517,33 @@ describe('subagent_role: run modes', () => {
     const value = await tool(host).execute({ role: 'web-verifier', prompt: 'x', description: 'd', run_in_background: true }, exec())
     assert.deepEqual(value, { kind: 'background', jobId: 'job-7' })
     assert.equal(host.calls.jobs.length, 1)
+    assert.equal(host.calls.jobs[0].owner, 'parent-1', 'the jobs registry owns work by Session id, not by the Agent object')
+  })
+
+  test('DSH 0.2.2 flat activation spec is passed directly', async () => {
+    const host = fakeHost({ specShape: 'flat' })
+    const at = exec()
+    const value = await tool(host).execute({ role: 'web-verifier', prompt: 'flat', description: 'd' }, at)
+    assert.equal(value.kind, 'foreground')
+    assert.equal(host.calls.start.length, 1)
+    const { spec, request } = host.calls.start[0]
+    assert.equal(spec.parent, at.agent)
+    assert.equal(spec.request, undefined)
+    assert.deepEqual(request.prompt, [{ type: 'text', text: 'flat' }])
+    assert.equal(request.persona, ROLE.persona)
+    assert.deepEqual(request.toolFilter, { allow: ['read', 'grep'] })
+  })
+
+  test('DSH 0.2.1 nested activation spec is used as the compatibility fallback', async () => {
+    const host = fakeHost()
+    const at = exec()
+    const value = await tool(host).execute({ role: 'web-verifier', prompt: 'nested', description: 'd' }, at)
+    assert.equal(value.kind, 'foreground')
+    assert.equal(host.calls.start.length, 1)
+    const { spec, request } = host.calls.start[0]
+    assert.equal(spec.request.parent, at.agent)
+    assert.equal(spec.parent, undefined)
+    assert.deepEqual(request.prompt, [{ type: 'text', text: 'nested' }])
   })
 
   test('one-shot background without a jobs service is refused', async () => {
